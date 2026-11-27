@@ -670,29 +670,11 @@ void Displays::ReadFixedParams(string filename){
 				FixedParameters.push_back(line);
 			}
 			// GMM
-			pos_elfac_GMM=line.find("GMM_ELBOW_FACTOR");
-			if(pos_elfac_GMM!=string::npos){
+			pos_tol_GMM=line.find("GMM_TOL_LKH_EM");
+			if(pos_tol_GMM!=string::npos){
 				FixedParameters.push_back("");
 				FixedParameters.push_back("\t *** Parameters related to the ML Gaussian Mixture Model (GMM): ***");
 				FixedParameters.push_back("");
-				istringstream text(line);
-				text >> buffer_s >> fac_elbow_GMM;
-				FixedParameters.push_back(line);
-			}
-			pos_nb_bic_inc=line.find("GMM_NB_BIC_INCREASE_FOR_MIN");
-			if(pos_nb_bic_inc!=string::npos){
-				istringstream text(line);
-				text >> buffer_s >> nb_bic_increase_GMM;
-				FixedParameters.push_back(line);
-			}
-			pos_after_el_GMM=line.find("GMM_NO_BIC_MIN_NO_ELBOW_CHOICE");
-			if(pos_after_el_GMM!=string::npos){
-				istringstream text(line);
-				text >> buffer_s >> after_elbow_choice_GMM;
-				FixedParameters.push_back(line);
-			}
-			pos_tol_GMM=line.find("GMM_TOL_LKH_EM");
-			if(pos_tol_GMM!=string::npos){
 				istringstream text(line);
 				text >> buffer_s >> tol_Lkh_EM;
 				FixedParameters.push_back(line);
@@ -715,30 +697,30 @@ void Displays::ReadFixedParams(string filename){
 				text >> buffer_s >> InitMethod_GMM;
 				FixedParameters.push_back(line);
 			}
+			pos_elfac_GMM=line.find("GMM_ELBOW_FACTOR");
+			if(pos_elfac_GMM!=string::npos){
+				istringstream text(line);
+				text >> buffer_s >> fac_elbow_GMM;
+				FixedParameters.push_back(line);
+			}
+			pos_nb_bic_inc=line.find("GMM_NB_BIC_INCREASE_FOR_MIN");
+			if(pos_nb_bic_inc!=string::npos){
+				istringstream text(line);
+				text >> buffer_s >> nb_bic_increase_GMM;
+				FixedParameters.push_back(line);
+			}
+			pos_after_el_GMM=line.find("GMM_NO_BIC_MIN_NO_ELBOW_CHOICE");
+			if(pos_after_el_GMM!=string::npos){
+				istringstream text(line);
+				text >> buffer_s >> after_elbow_choice_GMM;
+				FixedParameters.push_back(line);
+			}
 			// KMeans
-			pos_elfac_KM=line.find("KMEANS_ELBOW_FACTOR");
-			if(pos_elfac_KM!=string::npos){
+			pos_tol_KM=line.find("KMEANS_TOL");
+			if(pos_tol_KM!=string::npos){
 				FixedParameters.push_back("");
 				FixedParameters.push_back("\t *** Parameters related to KMeans ML model: ***");
 				FixedParameters.push_back("");
-				istringstream text(line);
-				text >> buffer_s >> fac_elbow_KM;
-				FixedParameters.push_back(line);
-			}
-			pos_nb_sil_inc=line.find("KMEANS_NB_SIL_INCREASE_FOR_MIN");
-			if(pos_nb_sil_inc!=string::npos){
-				istringstream text(line);
-				text >> buffer_s >> nb_sil_increase_KM;
-				FixedParameters.push_back(line);
-			}
-			pos_after_el_KM=line.find("KMEANS_NO_BIC_MIN_NO_ELBOW_CHOICE");
-			if(pos_after_el_KM!=string::npos){
-				istringstream text(line);
-				text >> buffer_s >> after_elbow_choice_KM;
-				FixedParameters.push_back(line);
-			}
-			pos_tol_KM=line.find("KMEANS_TOL");
-			if(pos_tol_KM!=string::npos){
 				istringstream text(line);
 				text >> buffer_s >> tol_KM;
 				FixedParameters.push_back(line);
@@ -753,6 +735,24 @@ void Displays::ReadFixedParams(string filename){
 			if(pos_nbInit_KM!=string::npos){
 				istringstream text(line);
 				text >> buffer_s >> nbInit_KM;
+				FixedParameters.push_back(line);
+			}
+			pos_elfac_KM=line.find("KMEANS_ELBOW_FACTOR");
+			if(pos_elfac_KM!=string::npos){
+				istringstream text(line);
+				text >> buffer_s >> fac_elbow_KM;
+				FixedParameters.push_back(line);
+			}
+			pos_nb_sil_inc=line.find("KMEANS_NB_SIL_INCREASE_FOR_MIN");
+			if(pos_nb_sil_inc!=string::npos){
+				istringstream text(line);
+				text >> buffer_s >> nb_sil_increase_KM;
+				FixedParameters.push_back(line);
+			}
+			pos_after_el_KM=line.find("KMEANS_NO_BIC_MIN_NO_ELBOW_CHOICE");
+			if(pos_after_el_KM!=string::npos){
+				istringstream text(line);
+				text >> buffer_s >> after_elbow_choice_KM;
 				FixedParameters.push_back(line);
 			}
 			// DBScan

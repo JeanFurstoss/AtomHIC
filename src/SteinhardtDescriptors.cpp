@@ -30,53 +30,64 @@
 #include <complex>
 #include <omp.h>
 #include <iomanip>
-#include <sh/spherical_harmonics.h>
+#include <filesystem>
 
 using namespace std; 
 
 SteinhardtDescriptors::SteinhardtDescriptors(AtomicSystem *_MySystem):Descriptors(_MySystem){
-	this->name = "Steinhardt";
+	this->name = "SteinhardtACE";
 	readFixedParams();
 	setProperties();
-	InitializeArrays();
+	InitACEBBasisSet();
 	ComputeDescriptors();
 }
 
-SteinhardtDescriptors::SteinhardtDescriptors(AtomicSystem *_MySystem, vector<string> _Properties):Descriptors(_MySystem,_Properties){
-	this->name = "Steinhardt";
+SteinhardtDescriptors::SteinhardtDescriptors(AtomicSystem *_MySystem, vector<string> _Properties):Descriptors(_MySystem, _Properties){
+	this->name = "ACE";
 	readProperties(_Properties);
 	setProperties();
-	InitializeArrays();
+	InitACEBBasisSet();
 	ComputeDescriptors();
 }
 
-void SteinhardtDescriptors::InitializeArrays(){
-	// if neighbours have not been searched perform the research
-	if( !MySystem->getIsNeighbours() || MySystem->get_current_rc() != rc ){
-		MySystem->searchNeighbours(rc);
+void SteinhardtDescriptors::InitACEBBasisSet(){
+	BBasisConfiguration config;
+	config.deltaSplineBins = 0.001;
+	config.is_sort_functions = false;
+
+	BBasisFunctionsSpecificationBlock block;
+	block.block_name = "X";
+	block.elements_vec = {"X"};
+	block.number_of_species = 1;
+	block.mu0 = "0";
+	block.rankmax = 2;
+	block.lmaxi = l_sph;
+	block.nradmaxi = 1;
+	block.ndensityi = 1;
+	block.npoti = "FinnisSinclair";
+	block.fs_parameters = {1., 1.};
+	block.radbase = "ChebExpCos";
+	block.nradbaseij = 1;
+	block.radparameters = {3.0};
+	block.radcoefficients.resize(1);
+	for(unsigned int l=0;l<=l_sph;l++){
+		block.radcoefficients[0].push_back({1.0});
 	}
-	nbNMax = MySystem->getNbMaxN();
-	if( mode == "OneL" ){
-		dim = 1;
-		_Descriptors = new double[nbDatTot];
-		lsph2 = (l_sph+1)*(l_sph*2+1.);
-		lsph1 = l_sph*2+1;
-		Malpha = new unsigned int[nbDatTot*(nbNMax+1)];
-		Calpha = new double[nbDatTot];
-		Qlm = new complex<double>[nbDatTot*lsph1];
-		for(unsigned int i=0;i<nbDatTot*lsph1;i++) Qlm[i] = (0.,0.);
-	}else if( mode == "Full" ){
-		dim = l_sph;
-		_Descriptors = new double[nbDatTot*l_sph];
-		lsph2 = (l_sph+1)*(l_sph*2+1.);
-		lsph1 = l_sph*2+1;
-		Malpha = new unsigned int [nbDatTot*(nbNMax+1)];
-		Qlm = new complex<double>[nbDatTot*lsph2];
-		for(unsigned int i=0;i<nbDatTot*lsph2;i++) Qlm[i] = (0.,0.);
-	}else{
-		cerr << "The Steinhardt mode has not been recognize, possible modes are: OneL, Full" << endl;
-		exit(EXIT_FAILURE);
+	block.rcutij = rc;
+	block.dcutij = 0.01;
+	block.NameOfCutoffFunctionij = "cos";
+	for(unsigned int l=0;l<=l_sph;l++){
+		BBasisFunctionSpecification func;
+		func.elements = {"X", "X", "X"};
+		func.ns = {1, 1};
+		func.ls = {(LS_TYPE)l, (LS_TYPE)l};
+		func.LS = {};
+		func.coeffs = {1.0};
+		block.funcspecs.push_back(func);
 	}
+	config.funcspecs_blocks.push_back(block);
+	if( MyACEBBase ) delete MyACEBBase;
+	MyACEBBase = new ACEBBasisSet(config);
 }
 
 void SteinhardtDescriptors::ComputeDescriptors(){
@@ -88,275 +99,402 @@ void SteinhardtDescriptors::ComputeDescriptors(){
 		return;
 	}
 	// Steinhardt style
-	cout << "Computing Steinhardt parameters" << endl;
-	if( SteinhardtStyle == "Mono" ) ComputeSteinhardtParameters_Mono();
-	else if( SteinhardtStyle == "Multi" ) ComputeSteinhardtParameters_Multi();
-	else{
+	if( SteinhardtStyle != "Mono" && SteinhardtStyle != "Multi" ){
 		cerr << "The Steinhardt parameter style to print has not been recognized" << endl;
 	       	cerr << "Possible styles : " << endl;
-		cerr << "Mono : Classic Steinhardt parameters using ions ofthe same species" << endl;
+		cerr << "Mono : Classic Steinhardt parameters using ions of the same species" << endl;
 		cerr << "Multi : Classic Steinhardt parameters using all ion types" << endl;
 		exit(EXIT_FAILURE);
 	}
-	cout << "Done" << endl;
-	// Averaging
-	if( AverageStyle == "Mono" ) AverageSteinhardtParameters_Mono();
-	else if( AverageStyle == "Multi" ) AverageSteinhardtParameters_Multi();
-	else if( AverageStyle == "none" ) cout << "Steinhardt descriptors successfully computed" << endl;
-	else{
-		cerr << "The style of average for the Steinhardt parameters to print has not been recognized" << endl;
-	       	cerr << "Possible styles : " << endl;
-		cerr << "none : no averaging" << endl;
-		cerr << "Mono : averaging over ions ofthe same species" << endl;
-		cerr << "Multi : averaging over all ion types" << endl;
-		exit(EXIT_FAILURE);
+	if( AverageStyle == "none" ){
+		cout << "Computing Steinhardt parameters" << endl;
+		ComputeSteinhardtParameters(SteinhardtStyle);
+	}else{
+		if( AverageStyle != "Multi" && AverageStyle != "Mono" && AverageStyle != "none" ){
+			cerr << "The Steinhardt average style has not been recognized" << endl;
+	       		cerr << "Possible styles : " << endl;
+			cerr << "Mono : Qlm parameters are averaged over ions of the same species" << endl;
+			cerr << "Multi : Qlm parameters are averaged over all ion types" << endl;
+			cerr << "none : Classical Steinhardt parameters (not averaged)" << endl;
+			exit(EXIT_FAILURE);
+		}else{
+			cout << "Computing Qlm" << endl;
+			ComputeQlm(SteinhardtStyle,AverageStyle);
+			cout << "Averaging Qlm" << endl;
+			if( AverageStyle == "Multi" ) AverageSteinhardtMulti();
+			else if( AverageStyle == "Mono" ) AverageSteinhardtMono();
+		}
 	}
+	cout << "Done" << endl;
 }
 
 void SteinhardtDescriptors::ComputeBondOriParam(){
-	MatrixXcd Qlm_e(nbDatTot,lsph1);
-	MatrixXd Qlm_e_real(nbDatTot,lsph1);
-	MatrixXd Qlm_e_imag(nbDatTot,lsph1);
-	Qlm_e.setZero();
-	VectorXd Calpha_e(nbDatTot);
-	#pragma omp parallel for
+	// search neighbours
+	if( !MySystem->getIsNeighbours() || MySystem->get_current_rc() != rc ){
+		MySystem->searchNeighbours(rc);
+	}
+	unsigned int nbNMax = MySystem->getNbMaxN();
+	unsigned int *Malpha = new unsigned int[nbDatTot*(nbNMax+1)];
+	ACEComplex *current_Qlm = new ACEComplex[nbDatTot*(l_sph+1)];
+	double *Calpha = new double[nbDatTot];
+	_Descriptors = new double[nbDatTot];
+	dim = 1;
+	#pragma omp parallel
+{
+	auto sph_harm = MyACEBBase->spherical_harmonics;
+	double xpos, ypos, zpos, xp, yp, zp, norm, ql_squared, r_norm;
+	long unsigned int indN1, indN2, indN3, ind1, ind2, ind3, indQlm;
+	unsigned int id;
+	#pragma omp for schedule(static)
 	for(unsigned int i=0;i<nbDatTot;i++){
-		double xpos = MySystem->getWrappedPos(i).x;
-		double ypos = MySystem->getWrappedPos(i).y;
-		double zpos = MySystem->getWrappedPos(i).z;
-		Malpha[i*(nbNMax+1)] = 0; 
+		for(unsigned int m=0;m<=l_sph;m++) current_Qlm[i*(l_sph+1)+m] = 0.;
+		const Array2DLM<ACEComplex> &ylm = sph_harm.ylm;
+		xpos = MySystem->getWrappedPos(i).x;
+		ypos = MySystem->getWrappedPos(i).y;
+		zpos = MySystem->getWrappedPos(i).z;
 		Calpha[i] = 0; 
-		for(unsigned int j_loop=0;j_loop<MySystem->getNeighbours(i*(nbNMax+1));j_loop++){
-			unsigned int id = MySystem->getNeighbours(i*(nbNMax+1)+j_loop+1);
-			unsigned int ind1 = i*nbNMax*3+j_loop*3;
-			unsigned int ind2 = ind1+1;
-			unsigned int ind3 = ind2+1;
+		indN1 = (long unsigned int) i * ((long unsigned int) nbNMax + (long unsigned int) 1 );
+                indN3 = (long unsigned int) i * (long unsigned int) nbNMax * (long unsigned int) 3 ;
+		Malpha[indN1] = 0; 
+		for(unsigned int j_loop=0;j_loop<MySystem->getNeighbours(indN1);j_loop++){
+                        indN2 = indN1 + (long unsigned int) j_loop + (long unsigned int) 1;
+                        id = MySystem->getNeighbours(indN2);
+                        ind1 = indN3 + (long unsigned int) j_loop * (long unsigned int) 3;
+                        ind2 = ind1 + (long unsigned int) 1;
+                        ind3 = ind2 + (long unsigned int) 1;
 			// get distance vector
-			double xp = MySystem->getWrappedPos(id).x+MySystem->getCLNeighbours(ind1)*MySystem->getH1()[0]+MySystem->getCLNeighbours(ind2)*MySystem->getH2()[0]+MySystem->getCLNeighbours(ind3)*MySystem->getH3()[0]-xpos;
-			double yp = MySystem->getWrappedPos(id).y+MySystem->getCLNeighbours(ind1)*MySystem->getH1()[1]+MySystem->getCLNeighbours(ind2)*MySystem->getH2()[1]+MySystem->getCLNeighbours(ind3)*MySystem->getH3()[1]-ypos;
-			double zp = MySystem->getWrappedPos(id).z+MySystem->getCLNeighbours(ind1)*MySystem->getH1()[2]+MySystem->getCLNeighbours(ind2)*MySystem->getH2()[2]+MySystem->getCLNeighbours(ind3)*MySystem->getH3()[2]-zpos;
-			// compute colatitude and longitudinal angles
-			double colat = acos(zp/sqrt(pow(xp,2.)+pow(yp,2.)+pow(zp,2.)));
-			double longit;
-			if( xp > 0 ) longit = atan(yp/xp);
-	                else if( ( xp < 0 ) && ( yp >= 0 ) ) longit = atan(yp/xp) + M_PI;
-	                else if( ( xp < 0 ) and ( yp < 0 ) ) longit = atan(yp/xp) - M_PI;
-	                else if( ( fabs(xp) < zeronum ) and ( yp > 0 ) ) longit = M_PI/2.;
-	                else if( ( fabs(xp) < zeronum ) and ( yp < 0 ) ) longit = -M_PI/2.;
-	                else if( ( fabs(xp) < zeronum ) and ( fabs(yp) < zeronum ) ) longit = 0.;
-			// compute spherical harmonics
-			for(int l_loop=-l_sph;l_loop<l_sph+1;l_loop++) Qlm[i*(l_sph*2+1)+l_loop+l_sph] += sh::EvalSH(l_sph, l_loop, longit, colat);
+			xp = MySystem->getWrappedPos(id).x+MySystem->getCLNeighbours(ind1)*MySystem->getH1()[0]+MySystem->getCLNeighbours(ind2)*MySystem->getH2()[0]+MySystem->getCLNeighbours(ind3)*MySystem->getH3()[0]-xpos;
+			yp = MySystem->getWrappedPos(id).y+MySystem->getCLNeighbours(ind1)*MySystem->getH1()[1]+MySystem->getCLNeighbours(ind2)*MySystem->getH2()[1]+MySystem->getCLNeighbours(ind3)*MySystem->getH3()[1]-ypos;
+			zp = MySystem->getWrappedPos(id).z+MySystem->getCLNeighbours(ind1)*MySystem->getH1()[2]+MySystem->getCLNeighbours(ind2)*MySystem->getH2()[2]+MySystem->getCLNeighbours(ind3)*MySystem->getH3()[2]-zpos;
+
+			r_norm = sqrt(xp*xp + yp*yp + zp*zp);
+			xp /= r_norm;
+			yp /= r_norm;
+			zp /= r_norm;
+			
+			sph_harm.compute_ylm(xp, yp, zp, l_sph);
+			for(unsigned int m=0;m<=l_sph;m++){
+				indQlm = i*(l_sph+1)+m;
+				current_Qlm[indQlm] += ylm(l_sph,m); //accumulation sum over neighbours
+			}
+
 			// Store the neighbour index into Malpha if it is of the same specy
 			if( MySystem->getAtom(i).type_uint == MySystem->getAtom(id).type_uint ){
-				Malpha[i*(nbNMax+1)] += 1;
-				Malpha[i*(nbNMax+1)+Malpha[i*(nbNMax+1)]] = id;
+				Malpha[indN1] += 1;
+				indN2 = indN1 + (long unsigned int) Malpha[i*(nbNMax+1)];
+				Malpha[indN2] = id;
 			}
 		}
 		// compute normalization factors
-		for(int l_loop_2=-l_sph;l_loop_2<l_sph+1;l_loop_2++) Calpha[i] += (pow(Qlm[i*(l_sph*2+1)+l_loop_2+l_sph].real(), 2) + pow(Qlm[i*(l_sph*2+1)+l_loop_2+l_sph].imag(), 2));
-		Calpha[i] = sqrt(Calpha[i]);
+		ql_squared = 0.;
+		for(unsigned int m=0;m<=l_sph;m++){
+			indQlm = i*(l_sph+1)+m;
+        		norm = current_Qlm[indQlm].real * current_Qlm[indQlm].real + current_Qlm[indQlm].img  * current_Qlm[indQlm].img;
+        		if(m == 0)
+            			ql_squared += norm;
+        		else
+            			ql_squared += 2. * norm;
+    		}
+		Calpha[i] = sqrt(ql_squared);
 	}
-	#pragma omp parallel for
+
+	unsigned int NId1, nbN;
+	long unsigned int NId2;
+	#pragma omp for schedule(static)
 	for(unsigned int i=0;i<nbDatTot;i++){
-		_Descriptors[i] = 0;
-		unsigned int nbN = Malpha[i*(nbNMax+1)];
+		_Descriptors[i] = 0.;
+		indN1 = (long unsigned int) i * ((long unsigned int) nbNMax + (long unsigned int) 1 );
+		nbN = Malpha[indN1];
 		for(unsigned int j=0;j<nbN;j++){
-			unsigned int NId = Malpha[i*(nbNMax+1)+j+1];
-			//_Descriptors[i] += ( Qlm_e_real.row(i).dot(Qlm_e_real.row(NId)) + Qlm_e_imag.row(i).dot(Qlm_e_imag.row(NId)) ) / ( Calpha_e[i]*Calpha_e[NId] );
-			//_Descriptors[i] += ( (Qlm_e.row(i).real().array() * Qlm_e.row(NId).real().array()).sum() + (Qlm_e.row(i).imag().array() * Qlm_e.row(NId).imag().array()).sum() ) / ( Calpha_e[i]*Calpha_e[NId] );
-			for(unsigned int l=0;l<(l_sph*2+1);l++){
-				_Descriptors[i] += ((Qlm[i*(l_sph*2+1)+l].real()*Qlm[NId*(l_sph*2+1)+l].real())+Qlm[i*(l_sph*2+1)+l].imag()*Qlm[NId*(l_sph*2+1)+l].imag())/(Calpha[i]*Calpha[NId]); 
-			}
+                        indN2 = indN1 + (long unsigned int) j + (long unsigned int) 1;
+			NId1 = Malpha[indN2];
+			for(unsigned int m=0;m<=l_sph;m++){
+				NId2 = NId1*(l_sph+1)+m;
+				indQlm = i*(l_sph+1)+m;
+        			norm = ( current_Qlm[indQlm].real * current_Qlm[NId2].real + current_Qlm[indQlm].img  * current_Qlm[NId2].img ) / ( Calpha[NId1] * Calpha[i] );
+        			if(m == 0)
+            				_Descriptors[i] += norm;
+        			else
+            				_Descriptors[i] += 2. * norm;
+    			}
 		}
 		if( nbN == 0 ) _Descriptors[i] = 0;
 		else _Descriptors[i] /= nbN;
 		if( _Descriptors[i] > 1. || _Descriptors[i] < -1. ) _Descriptors[i] = 1.;
 		if( _Descriptors[i] < 0. ) _Descriptors[i] = -_Descriptors[i];
 	}
+} // end omp
+	delete[] Malpha;
+	delete[] Calpha;
+	delete[] current_Qlm;
 }
+
+void SteinhardtDescriptors::ComputeSteinhardtParameters(string style){
+	bool mono = false;
+	if( style == "Mono" ) mono = true;
+	unsigned int nbAtomType = MySystem->getNbAtomType();
+	const unsigned int lmaxi = MyACEBBase->lmax;
+	dim = lmaxi; 
+	if( _Descriptors ) delete[] _Descriptors;
+	_Descriptors = new double[nbDatTot*dim]; // initialize to zero ?
+	// search neighbours
+	if( !MySystem->getIsNeighbours() || MySystem->get_current_rc() != rc ){
+		MySystem->searchNeighbours(rc);
+	}
+	unsigned int nbNMax = MySystem->getNbMaxN();
+  	
+	#pragma omp parallel
+{
+	Array2DLM<ACEComplex> current_Qlm; 
+	current_Qlm.init(MyACEBBase->lmax + 1, "A");
+        ACEComplex Qlm_total;
+	auto sph_harm = MyACEBBase->spherical_harmonics;
 	
-// Compute Steinhart parameters which correspond to a vector of dimension l_sph*2+1 for each atom representing the complex norm of Qalpha components
-void SteinhardtDescriptors::ComputeSteinhardtParameters_Mono(){
-	prog=0;
-	count_t = 0;
-	// loop on all atoms and neighbours to compute Qalpha and store neighbour of the same species
-	#pragma omp parallel for
+	double xpos, ypos, zpos, xp, yp, zp, r_norm, ql_squared, norm;
+	unsigned int id, nbN;
+	long unsigned int indN1, indN2, indN3, ind1, ind2, ind3;
+	#pragma omp for schedule(static)
 	for(unsigned int i=0;i<nbDatTot;i++){
-		if( omp_get_thread_num() == 0 ){
-			prog = double(count_t*omp_get_num_threads())/double(nbDatTot);
-			cout << "\r[" << string(bar_length*prog,'X') << string(bar_length*(1-prog),'-') << "] " << setprecision(3) << 100*prog << "%";
-			count_t++;
-		}
-		double xpos = MySystem->getWrappedPos(i).x;
-		double ypos = MySystem->getWrappedPos(i).y;
-		double zpos = MySystem->getWrappedPos(i).z;
-		Malpha[i*(nbNMax+1)] = 0; 
-		for(unsigned int j_loop=0;j_loop<MySystem->getNeighbours(i*(nbNMax+1));j_loop++){
-			unsigned int id = MySystem->getNeighbours(i*(nbNMax+1)+j_loop+1);
-			if( MySystem->getAtom(i).type_uint == MySystem->getAtom(id).type_uint ){
-				// get distance vector
-				unsigned int ind1 = i*nbNMax*3+j_loop*3;
-				unsigned int ind2 = ind1+1;
-				unsigned int ind3 = ind2+1;
-				double xp = MySystem->getWrappedPos(id).x+MySystem->getCLNeighbours(ind1)*MySystem->getH1()[0]+MySystem->getCLNeighbours(ind2)*MySystem->getH2()[0]+MySystem->getCLNeighbours(ind3)*MySystem->getH3()[0]-xpos;
-				double yp = MySystem->getWrappedPos(id).y+MySystem->getCLNeighbours(ind1)*MySystem->getH1()[1]+MySystem->getCLNeighbours(ind2)*MySystem->getH2()[1]+MySystem->getCLNeighbours(ind3)*MySystem->getH3()[1]-ypos;
-				double zp = MySystem->getWrappedPos(id).z+MySystem->getCLNeighbours(ind1)*MySystem->getH1()[2]+MySystem->getCLNeighbours(ind2)*MySystem->getH2()[2]+MySystem->getCLNeighbours(ind3)*MySystem->getH3()[2]-zpos;
-				// compute colatitude and longitudinal angles
-				double colat = acos(zp/sqrt(pow(xp,2.)+pow(yp,2.)+pow(zp,2.)));
-				double longit;
-				if( xp > 0 ) longit = atan(yp/xp);
-	                	else if( ( xp < 0 ) && ( yp >= 0 ) ) longit = atan(yp/xp) + M_PI;
-	                	else if( ( xp < 0 ) and ( yp < 0 ) ) longit = atan(yp/xp) - M_PI;
-	                	else if( ( fabs(xp) < zeronum ) and ( yp > 0 ) ) longit = M_PI/2.;
-	                	else if( ( fabs(xp) < zeronum ) and ( yp < 0 ) ) longit = -M_PI/2.;
-	                	else if( ( fabs(xp) < zeronum ) and ( fabs(yp) < zeronum ) ) longit = 0.;
-				// compute spherical harmonics
-				for(unsigned int l_loop_st=0;l_loop_st<l_sph+1;l_loop_st++){
-					for(int m_loop_st=-l_loop_st;m_loop_st<(int) l_loop_st+1;m_loop_st++){
-						Qlm[i*lsph2 + l_loop_st*lsph1 + (unsigned int) (m_loop_st + (int) l_sph)] += sh::EvalSH(l_loop_st, m_loop_st, longit, colat);
-						//Qlm[i*lsph2 + l_loop_st*lsph1 + (unsigned int) (m_loop_st + (int) l_sph)] += MT->spherical_harmonics(l_loop_st, m_loop_st, colat, longit);
-					}
-				}
-				Malpha[i*(nbNMax+1)] += 1;
-				Malpha[i*(nbNMax+1)+Malpha[i*(nbNMax+1)]] = id;
-			}
-		}
-	}
+		current_Qlm.fill({0});
+		const Array2DLM<ACEComplex> &ylm = sph_harm.ylm;
 
-	if( AverageStyle == "none"){
-		#pragma omp parallel for
-		for(unsigned int i=0;i<nbDatTot;i++){
-			for(unsigned int l_loop_st2=1;l_loop_st2<l_sph+1;l_loop_st2++){
-				_Descriptors[i*l_sph+l_loop_st2-1] = 0.; 
-				for(int m_loop_st2=-l_loop_st2;m_loop_st2<(int) l_loop_st2+1;m_loop_st2++){
-					_Descriptors[i*l_sph+l_loop_st2-1] += norm(Qlm[i*lsph2 + l_loop_st2*lsph1 + (unsigned int) (m_loop_st2 + (int) l_sph)]);
-				}
-				_Descriptors[i*l_sph+l_loop_st2-1] *= 4.*M_PI/(2.*l_loop_st2+1.); 
-				//_Descriptors[i*l_sph+l_loop_st2-1] /= pow(MySystem->getNeighbours(i*(nbNMax+1)),2.);
-				_Descriptors[i*l_sph+l_loop_st2-1] /= pow(Malpha[i*(nbNMax+1)],2.);
-				_Descriptors[i*l_sph+l_loop_st2-1] = sqrt(_Descriptors[i*l_sph+l_loop_st2-1]);
-			}
-		}
-	}
-	cout << endl;
-}
-
-// Same as above but with the average version where the Steinhardt params are averaged using all neighbours (in the case above only the ions of same type inside the cutoff radius are used)
-void SteinhardtDescriptors::ComputeSteinhardtParameters_Multi(){
-	count_t = 0;
-	prog=0;
-	// loop on all atoms and neighbours to compute Qalpha and store neighbour of the same species
-	#pragma omp parallel for
-	for(unsigned int i=0;i<nbDatTot;i++){
-		if( omp_get_thread_num() == 0 ){
-			prog = double(count_t*omp_get_num_threads())/double(nbDatTot);
-			cout << "\r[" << string(bar_length*prog,'X') << string(bar_length*(1-prog),'-') << "] " << setprecision(3) << 100*prog << "%";
-			count_t++;
-		}
-		double xpos = MySystem->getWrappedPos(i).x;
-		double ypos = MySystem->getWrappedPos(i).y;
-		double zpos = MySystem->getWrappedPos(i).z;
-		Malpha[i*(nbNMax+1)] = 0; 
-		for(unsigned int j_loop=0;j_loop<MySystem->getNeighbours(i*(nbNMax+1));j_loop++){
+		xpos = MySystem->getWrappedPos(i).x;
+		ypos = MySystem->getWrappedPos(i).y;
+		zpos = MySystem->getWrappedPos(i).z;
+		nbN = 0;
+		const unsigned int &current_type = MySystem->getAtom(i).type_uint;
+		indN1 = (long unsigned int) i * ((long unsigned int) nbNMax + (long unsigned int) 1 );
+                indN3 = (long unsigned int) i * (long unsigned int) nbNMax * (long unsigned int) 3 ;
+		//ALGORITHM 1: Atomic base A
+		for(unsigned int j_loop=0;j_loop<MySystem->getNeighbours(indN1);j_loop++){
+                        indN2 = indN1 + (long unsigned int) j_loop + (long unsigned int) 1;
+                        id = MySystem->getNeighbours(indN2);
+			if( mono && MySystem->getAtom(id).type_uint != current_type ) continue;
+			nbN++;
+                        ind1 = indN3 + (long unsigned int) j_loop * (long unsigned int) 3;
+                        ind2 = ind1 + (long unsigned int) 1;
+                        ind3 = ind2 + (long unsigned int) 1;
 			// get distance vector
-			unsigned int id = MySystem->getNeighbours(i*(nbNMax+1)+j_loop+1);
-			unsigned int ind1 = i*nbNMax*3+j_loop*3;
-			unsigned int ind2 = ind1+1;
-			unsigned int ind3 = ind2+1;
-			double xp = MySystem->getWrappedPos(id).x+MySystem->getCLNeighbours(ind1)*MySystem->getH1()[0]+MySystem->getCLNeighbours(ind2)*MySystem->getH2()[0]+MySystem->getCLNeighbours(ind3)*MySystem->getH3()[0]-xpos;
-			double yp = MySystem->getWrappedPos(id).y+MySystem->getCLNeighbours(ind1)*MySystem->getH1()[1]+MySystem->getCLNeighbours(ind2)*MySystem->getH2()[1]+MySystem->getCLNeighbours(ind3)*MySystem->getH3()[1]-ypos;
-			double zp = MySystem->getWrappedPos(id).z+MySystem->getCLNeighbours(ind1)*MySystem->getH1()[2]+MySystem->getCLNeighbours(ind2)*MySystem->getH2()[2]+MySystem->getCLNeighbours(ind3)*MySystem->getH3()[2]-zpos;
-			// compute colatitude and longitudinal angles
-			double colat = acos(zp/sqrt(pow(xp,2.)+pow(yp,2.)+pow(zp,2.)));
-			double longit;
-			if( xp > 0 ) longit = atan(yp/xp);
-	                else if( ( xp < 0 ) && ( yp >= 0 ) ) longit = atan(yp/xp) + M_PI;
-	                else if( ( xp < 0 ) and ( yp < 0 ) ) longit = atan(yp/xp) - M_PI;
-	                else if( ( fabs(xp) < zeronum ) and ( yp > 0 ) ) longit = M_PI/2.;
-	                else if( ( fabs(xp) < zeronum ) and ( yp < 0 ) ) longit = -M_PI/2.;
-	                else if( ( fabs(xp) < zeronum ) and ( fabs(yp) < zeronum ) ) longit = 0.;
-			// compute spherical harmonics
-			for(unsigned int l_loop_st=0;l_loop_st<l_sph+1;l_loop_st++){
-				for(int m_loop_st=-l_loop_st;m_loop_st<(int) l_loop_st+1;m_loop_st++){
-					//Qlm[i*lsph2 + l_loop_st*lsph1 + (unsigned int) (m_loop_st + (int) l_sph)] += MT->spherical_harmonics(l_loop_st, m_loop_st, colat, longit);
-					Qlm[i*lsph2 + l_loop_st*lsph1 + (unsigned int) (m_loop_st + (int) l_sph)] += sh::EvalSH(l_loop_st, m_loop_st, longit, colat);
-				}
-			}
-			// Store the neighbour index into Malpha if it is of the same specy
-			if( MySystem->getAtom(i).type_uint == MySystem->getAtom(id).type_uint ){
-				Malpha[i*(nbNMax+1)] += 1;
-				Malpha[i*(nbNMax+1)+Malpha[i*(nbNMax+1)]] = id;
-			}
+			xp = MySystem->getWrappedPos(id).x+MySystem->getCLNeighbours(ind1)*MySystem->getH1()[0]+MySystem->getCLNeighbours(ind2)*MySystem->getH2()[0]+MySystem->getCLNeighbours(ind3)*MySystem->getH3()[0]-xpos;
+			yp = MySystem->getWrappedPos(id).y+MySystem->getCLNeighbours(ind1)*MySystem->getH1()[1]+MySystem->getCLNeighbours(ind2)*MySystem->getH2()[1]+MySystem->getCLNeighbours(ind3)*MySystem->getH3()[1]-ypos;
+			zp = MySystem->getWrappedPos(id).z+MySystem->getCLNeighbours(ind1)*MySystem->getH1()[2]+MySystem->getCLNeighbours(ind2)*MySystem->getH2()[2]+MySystem->getCLNeighbours(ind3)*MySystem->getH3()[2]-zpos;
+
+			r_norm = sqrt(xp*xp + yp*yp + zp*zp);
+			xp /= r_norm;
+			yp /= r_norm;
+			zp /= r_norm;
+			
+			sph_harm.compute_ylm(xp, yp, zp, lmaxi);
+			for(unsigned int l=0;l<=lmaxi;l++)
+				for(unsigned int m=0;m<=l;m++) current_Qlm(l, m) += ylm(l,m); //accumulation sum over neighbours
+			
+			
+		} //end loop over neighbours
+		for(unsigned int l=1;l<=lmaxi;l++){
+			ql_squared = 0.;
+			for(unsigned int m=0;m<=l;m++){
+            			Qlm_total = current_Qlm(l, m);
+        			norm = Qlm_total.real * Qlm_total.real + Qlm_total.img  * Qlm_total.img;
+        			if(m == 0)
+            				ql_squared += norm;
+        			else
+            				ql_squared += 2. * norm;
+    			}
+    			ql_squared /= (2.*l + 1.);
+    			ql_squared /= (double) nbN * nbN;
+
+    			_Descriptors[i*dim+l-1] = sqrt(ql_squared);
 		}
-	}
-	if( AverageStyle == "none"){
-		#pragma omp parallel for
-		for(unsigned int i=0;i<nbDatTot;i++){
-			for(unsigned int l_loop_st2=1;l_loop_st2<l_sph+1;l_loop_st2++){
-				_Descriptors[i*l_sph+l_loop_st2-1] = 0.; 
-				for(int m_loop_st2=-l_loop_st2;m_loop_st2<(int) l_loop_st2+1;m_loop_st2++){
-					_Descriptors[i*l_sph+l_loop_st2-1] += norm(Qlm[i*lsph2 + l_loop_st2*lsph1 + (unsigned int) (m_loop_st2 + (int) l_sph)]);
-				}
-				_Descriptors[i*l_sph+l_loop_st2-1] *= 4.*M_PI/(2.*l_loop_st2+1.); 
-				_Descriptors[i*l_sph+l_loop_st2-1] /= pow(MySystem->getNeighbours(i*(nbNMax+1)),2.);
-				_Descriptors[i*l_sph+l_loop_st2-1] = sqrt(_Descriptors[i*l_sph+l_loop_st2-1]);
-			}
-		}
-	}
-	cout << endl;
+	} // end loop on atoms
+
+} // end omp
 }
 
-void SteinhardtDescriptors::AverageSteinhardtParameters_Mono(){
-	cout << "Averaging Steinhardt parameters" << endl;
-	vector<complex<double>> buffer_complex(lsph2);
-	#pragma omp parallel for firstprivate(buffer_complex)
-	for(unsigned int i=0;i<nbDatTot;i++){
-		double fac2 = 4.*M_PI/pow(1+Malpha[i*(nbNMax+1)],2);
-		for(unsigned int l_loop_st2=1;l_loop_st2<l_sph+1;l_loop_st2++){
-			_Descriptors[i*l_sph+l_loop_st2-1] = 0.; 
-			for(int m_loop_st0=-l_loop_st2;m_loop_st0<(int) l_loop_st2+1;m_loop_st0++){
-				buffer_complex[l_loop_st2*lsph1 + (unsigned int) (m_loop_st0 + (int) l_sph)] = Qlm[i*lsph2 + l_loop_st2*lsph1 + (unsigned int) (m_loop_st0 + (int) l_sph)] / (double) Malpha[i*(nbNMax+1)];
-			}
-			for(unsigned int neigh=0;neigh<Malpha[i*(nbNMax+1)];neigh++){
-			       for(int m_loop_st1=-l_loop_st2;m_loop_st1<(int) l_loop_st2+1;m_loop_st1++){
-				       buffer_complex[l_loop_st2*lsph1 + (unsigned int) (m_loop_st1 + (int) l_sph)] += Qlm[Malpha[i*(nbNMax+1)+neigh+1]*lsph2 + l_loop_st2*lsph1 + (unsigned int) (m_loop_st1 + (int) l_sph)] / ((double) Malpha[Malpha[i*(nbNMax+1)+neigh+1]*(nbNMax+1)]);
-			       }
-			}
-			for(int m_loop_st2=-l_loop_st2;m_loop_st2<(int) l_loop_st2+1;m_loop_st2++){
-				_Descriptors[i*l_sph+l_loop_st2-1] += norm(buffer_complex[l_loop_st2*lsph1 + (unsigned int) (m_loop_st2 + (int) l_sph)]);
-			}
-			_Descriptors[i*l_sph+l_loop_st2-1] *= fac2; 
-			_Descriptors[i*l_sph+l_loop_st2-1] /= (2.*l_loop_st2+1.);
-			_Descriptors[i*l_sph+l_loop_st2-1] = sqrt(_Descriptors[i*l_sph+l_loop_st2-1]);
-		}
+void SteinhardtDescriptors::ComputeQlm(string mode, string ave_style){
+	bool mono = false;
+	if( mode == "Mono" ) mono = true;
+	bool GenerateNeighMono = false;
+	if( ave_style == "Mono" ) GenerateNeighMono = true;
+	// search neighbours
+	if( !MySystem->getIsNeighbours() || MySystem->get_current_rc() != rc ){
+		MySystem->searchNeighbours(rc);
 	}
-	cout << "Steinhardt descriptors successfully computed" << endl;
+	unsigned int nbNMax = MySystem->getNbMaxN();
+
+	if( Qlm ) delete[] Qlm;
+	Qlm = new Array2DLM<ACEComplex>[nbDatTot];
+	for(unsigned int i=0;i<nbDatTot;i++){
+		Qlm[i].init(MyACEBBase->lmax + 1, "A");
+		Qlm[i].fill({0});
+	}
+
+	if( GenerateNeighMono ){
+		if( NeighMono ) delete[] NeighMono;
+		NeighMono = new unsigned int[nbDatTot];
+		for(unsigned int i=0;i<nbDatTot;i++) NeighMono[i] = 0;
+	}
+
+	#pragma omp parallel
+{
+        ACEComplex A_total;
+	auto sph_harm = MyACEBBase->spherical_harmonics;
+	double xpos, ypos, zpos, xp, yp, zp, r_norm;
+	unsigned int id;
+	long unsigned int indN1, indN2, indN3, ind1, ind2, ind3;
+	#pragma omp for schedule(static)
+	for(unsigned int i=0;i<nbDatTot;i++){
+		const Array2DLM<ACEComplex> &ylm = sph_harm.ylm;
+		xpos = MySystem->getWrappedPos(i).x;
+		ypos = MySystem->getWrappedPos(i).y;
+		zpos = MySystem->getWrappedPos(i).z;
+		const unsigned int &current_type = MySystem->getAtom(i).type_uint;
+		indN1 = (long unsigned int) i * ((long unsigned int) nbNMax + (long unsigned int) 1 );
+                indN3 = (long unsigned int) i * (long unsigned int) nbNMax * (long unsigned int) 3 ;
+		//ALGORITHM 1: Atomic base A
+		for(unsigned int j_loop=0;j_loop<MySystem->getNeighbours(indN1);j_loop++){
+                        indN2 = indN1 + (long unsigned int) j_loop + (long unsigned int) 1;
+                        id = MySystem->getNeighbours(indN2);
+			if( GenerateNeighMono && MySystem->getAtom(id).type_uint == current_type ) NeighMono[i]++;
+			if( mono && MySystem->getAtom(id).type_uint != current_type ) continue;
+                        ind1 = indN3 + (long unsigned int) j_loop * (long unsigned int) 3;
+                        ind2 = ind1 + (long unsigned int) 1;
+                        ind3 = ind2 + (long unsigned int) 1;
+			// get distance vector
+			xp = MySystem->getWrappedPos(id).x+MySystem->getCLNeighbours(ind1)*MySystem->getH1()[0]+MySystem->getCLNeighbours(ind2)*MySystem->getH2()[0]+MySystem->getCLNeighbours(ind3)*MySystem->getH3()[0]-xpos;
+			yp = MySystem->getWrappedPos(id).y+MySystem->getCLNeighbours(ind1)*MySystem->getH1()[1]+MySystem->getCLNeighbours(ind2)*MySystem->getH2()[1]+MySystem->getCLNeighbours(ind3)*MySystem->getH3()[1]-ypos;
+			zp = MySystem->getWrappedPos(id).z+MySystem->getCLNeighbours(ind1)*MySystem->getH1()[2]+MySystem->getCLNeighbours(ind2)*MySystem->getH2()[2]+MySystem->getCLNeighbours(ind3)*MySystem->getH3()[2]-zpos;
+
+			r_norm = sqrt(xp*xp + yp*yp + zp*zp);
+			xp /= r_norm;
+			yp /= r_norm;
+			zp /= r_norm;
+			
+			sph_harm.compute_ylm(xp, yp, zp, l_sph);
+			for(unsigned int l=0;l<=l_sph;l++)
+				for(unsigned int m=0;m<=l;m++) Qlm[i](l,m) += ylm(l,m); //accumulation sum over neighbours
+			
+			
+		} //end loop over neighbours
+	}
+} // end omp
 }
 
-void SteinhardtDescriptors::AverageSteinhardtParameters_Multi(){
-	cout << "Averaging Steinhardt parameters" << endl;
-	vector<complex<double>> buffer_complex(lsph2);
-	#pragma omp parallel for firstprivate(buffer_complex)
-	for(unsigned int i=0;i<nbDatTot;i++){
-		for(unsigned int l_loop_st2=1;l_loop_st2<l_sph+1;l_loop_st2++){
-			_Descriptors[i*l_sph+l_loop_st2-1] = 0.; 
-			for(int m_loop_st0=-l_loop_st2;m_loop_st0<(int) l_loop_st2+1;m_loop_st0++){
-				buffer_complex[l_loop_st2*lsph1 + (unsigned int) (m_loop_st0 + (int) l_sph)] = Qlm[i*lsph2 + l_loop_st2*lsph1 + (unsigned int) (m_loop_st0 + (int) l_sph)] / (double) MySystem->getNeighbours(i*(nbNMax+1));
-			}
-			for(unsigned int neigh=0;neigh<MySystem->getNeighbours(i*(nbNMax+1));neigh++){
-			       for(int m_loop_st1=-l_loop_st2;m_loop_st1<(int) l_loop_st2+1;m_loop_st1++){
-				       buffer_complex[l_loop_st2*lsph1 + (unsigned int) (m_loop_st1 + (int) l_sph)] += Qlm[MySystem->getNeighbours(i*(nbNMax+1)+neigh+1)*lsph2 + l_loop_st2*lsph1 + (unsigned int) (m_loop_st1 + (int) l_sph)] / ((double) MySystem->getNeighbours(MySystem->getNeighbours(i*(nbNMax+1)+neigh+1)*(nbNMax+1)));
-			       }
-			}
-			for(int m_loop_st2=-l_loop_st2;m_loop_st2<(int) l_loop_st2+1;m_loop_st2++){
-				_Descriptors[i*l_sph+l_loop_st2-1] += norm(buffer_complex[l_loop_st2*lsph1 + (unsigned int) (m_loop_st2 + (int) l_sph)]);
-			}
-			_Descriptors[i*l_sph+l_loop_st2-1] *= 4.*M_PI/((2.*l_loop_st2)+1.); 
-			_Descriptors[i*l_sph+l_loop_st2-1] /= pow(1+MySystem->getNeighbours(i*(nbNMax+1)),2.);
-			_Descriptors[i*l_sph+l_loop_st2-1] = sqrt(_Descriptors[i*l_sph+l_loop_st2-1]);
-		}
+void SteinhardtDescriptors::AverageSteinhardtMono(){
+	const unsigned int lmaxi = MyACEBBase->lmax;
+	dim = lmaxi; 
+	if( _Descriptors ) delete[] _Descriptors;
+	_Descriptors = new double[nbDatTot*dim]; // initialize to zero ?
+	if( !Qlm ){
+		cerr << "The Qlm array should be computed before computing averaged Steinhardt parameters" << endl;
+		exit(EXIT_FAILURE);
 	}
-	cout << "Steinhardt descriptors successfully computed" << endl;
+	if( !NeighMono ){
+		cerr << "The number of neighbours with same type should be computed before avering Steinhardt parameters using Mono mode" << endl;
+		exit(EXIT_FAILURE);
+	}
+	unsigned int nbNMax = MySystem->getNbMaxN();
+#pragma omp parallel
+{
+        ACEComplex A_total;
+	Array2DLM<ACEComplex> A_tot_lm;
+	A_tot_lm.init(MyACEBBase->lmax + 1, "A");
+	double np1, fac2, ql_squared, norm;
+	long unsigned int indN1, indN2;
+	unsigned int id;
+	#pragma omp for schedule(static)
+	for(unsigned int i=0;i<nbDatTot;i++){
+		indN1 = (long unsigned int) i * ((long unsigned int) nbNMax + (long unsigned int) 1 );
+		np1 = (double) NeighMono[i] + 1.;
+		fac2 = 1./(np1*np1);
+		A_tot_lm.fill({0});
+		const unsigned int &current_type = MySystem->getAtom(i).type_uint;
+		for(unsigned int l=1;l<=lmaxi;l++){
+			for(unsigned int m=0;m<=l;m++){
+				A_tot_lm(l,m).img = Qlm[i](l, m).img / (double) NeighMono[i];
+				A_tot_lm(l,m).real = Qlm[i](l, m).real / (double) NeighMono[i];
+			}
+			for(unsigned int j_loop=0;j_loop<MySystem->getNeighbours(indN1);j_loop++){
+				indN2 = (long unsigned int) i * ((long unsigned int) nbNMax + (long unsigned int) 1 ) + (long unsigned int) j_loop + (long unsigned int) 1;
+				id = MySystem->getNeighbours(indN2);
+				if( MySystem->getAtom(id).type_uint != current_type ) continue;
+				for(unsigned int m=0;m<=l;m++){
+					A_tot_lm(l,m).real += Qlm[id](l, m).real / (double) NeighMono[id];
+					A_tot_lm(l,m).img += Qlm[id](l, m).img / (double) NeighMono[id];
+				}
+			}
+			ql_squared = 0.;
+			for(unsigned int m=0;m<=l;m++){
+            			A_total = A_tot_lm(l, m);
+        			norm = A_total.real * A_total.real + A_total.img  * A_total.img;
+        			if(m == 0)
+            				ql_squared += norm;
+        			else
+            				ql_squared += 2. * norm;
+    			}
+    			ql_squared *= fac2;
+			ql_squared /= (2.*l + 1.);
+
+    			_Descriptors[i*dim+l-1] = sqrt(ql_squared);
+		}
+	} // end loop on atoms
+} // end omp
+}
+
+void SteinhardtDescriptors::AverageSteinhardtMulti(){
+	const unsigned int lmaxi = MyACEBBase->lmax;
+	dim = lmaxi; 
+	if( _Descriptors ) delete[] _Descriptors;
+	_Descriptors = new double[nbDatTot*dim]; // initialize to zero ?
+	if( !Qlm ){
+		cerr << "The Qlm array should be computed before computing averaged Steinhardt parameters" << endl;
+		exit(EXIT_FAILURE);
+	}
+	unsigned int nbNMax = MySystem->getNbMaxN();
+
+#pragma omp parallel
+{
+        ACEComplex A_total;
+	Array2DLM<ACEComplex> A_tot_lm;
+	A_tot_lm.init(MyACEBBase->lmax + 1, "A");
+	double np1, fac2, ql_squared, norm;
+	long unsigned int indN1, indN2, indN3;
+	unsigned int id;
+	#pragma omp for schedule(static)
+	for(unsigned int i=0;i<nbDatTot;i++){
+		indN1 = (long unsigned int) i * ((long unsigned int) nbNMax + (long unsigned int) 1 );
+		np1 = (double) MySystem->getNeighbours(indN1) + 1.;
+		fac2 = 1./(np1*np1);
+		A_tot_lm.fill({0});
+		for(unsigned int l=1;l<=lmaxi;l++){
+			for(unsigned int m=0;m<=l;m++){
+				A_tot_lm(l,m).img = Qlm[i](l, m).img / (double) MySystem->getNeighbours(indN1);
+				A_tot_lm(l,m).real = Qlm[i](l, m).real / (double) MySystem->getNeighbours(indN1);
+			}
+			for(unsigned int j_loop=0;j_loop<MySystem->getNeighbours(indN1);j_loop++){
+				indN2 = (long unsigned int) i * ((long unsigned int) nbNMax + (long unsigned int) 1 ) + (long unsigned int) j_loop + (long unsigned int) 1;
+				id = MySystem->getNeighbours(indN2);
+				indN3 = (long unsigned int) id * ((long unsigned int) nbNMax + (long unsigned int) 1 );
+				for(unsigned int m=0;m<=l;m++){
+					A_tot_lm(l,m).real += Qlm[id](l, m).real / (double) MySystem->getNeighbours(indN3);
+					A_tot_lm(l,m).img += Qlm[id](l, m).img / (double) MySystem->getNeighbours(indN3);
+				}
+			}
+			ql_squared = 0.;
+			for(unsigned int m=0;m<=l;m++){
+            			A_total = A_tot_lm(l, m);
+        			norm = A_total.real * A_total.real + A_total.img  * A_total.img;
+        			if(m == 0)
+            				ql_squared += norm;
+        			else
+            				ql_squared += 2. * norm;
+    			}
+    			ql_squared *= fac2;
+			ql_squared /= (2.*l + 1.);
+
+    			_Descriptors[i*dim+l-1] = sqrt(ql_squared);
+		}
+	} // end loop on atoms
+} // end omp
 }
 
 void SteinhardtDescriptors::setProperties(){
@@ -458,7 +596,7 @@ void SteinhardtDescriptors::readFixedParams(){
 
 
 SteinhardtDescriptors::~SteinhardtDescriptors(){
-	if( mode == "OneL" ) delete[] Calpha;
-	delete[] Malpha;
-	delete[] Qlm;
+	delete MyACEBBase;
+	if( Qlm ) delete[] Qlm;
+	if( NeighMono ) delete[] NeighMono;
 }

@@ -430,14 +430,19 @@ void GaussianMixtureModel::Classify(string filter_value){
 
 	// Label classification	
 	if( IsLabelled[current_f] || IsRead ){
-		long double *LabelProb = new long double[nbLabel];
+#pragma omp parallel
+{
+		vector<long double> LabelProb(nbLabel);
+		long double sum;
+		unsigned int index_maxp;
+		#pragma omp for schedule(static)
 		for(unsigned int j=0;j<current_nbDat;j++){
-			long double sum = 0.;
+			sum = 0.;
 			for(unsigned int l=0;l<nbLabel;l++) LabelProb[l] = 0.;
 			for(unsigned int k=0;k<nbClust[current_f];k++) LabelProb[ClusterLabel[current_f][k]] += MLC(k,j);
 			for(unsigned int l=0;l<nbLabel;l++) sum += LabelProb[l];
 			if( sum != 0. ){
-				unsigned int index_maxp = MT->max_p_ind(LabelProb,nbLabel);
+				index_maxp = MT->max(LabelProb);
 				Classificator[CorresIndexDescriptors[j]*2] = index_maxp;
 				Classificator[CorresIndexDescriptors[j]*2+1] = LabelProb[index_maxp] / sum;
 			}else{
@@ -445,8 +450,8 @@ void GaussianMixtureModel::Classify(string filter_value){
 				Classificator[CorresIndexDescriptors[j]*2+1] = 0.;
 			}	
 		}
+} // end omp
 
-		delete[] LabelProb;
 		cout << "Done" << endl;
 	}else{ // Cluster classification TODO test
 		cout << "not good" << endl;
@@ -513,10 +518,6 @@ void GaussianMixtureModel::ChangeFilterIndex(){
 			ClusterLabel[f].push_back(ClusterLabel_tmp[FilterIndexToModify[f]][k]);
 			mu[f].push_back(mu_tmp[FilterIndexToModify[f]][k]);
 			V[f].push_back(V_tmp[FilterIndexToModify[f]][k]);
-			//for(unsigned int d1=0;d1<dim;d1++){
-			//	mu[f][k][d1] = mu_tmp[FilterIndexToModify[f]][k][d1];
-			//	for(unsigned int d2=0;d2<dim;d2++) V[f][k][d1*dim+d2] = V_tmp[FilterIndexToModify[f]][k][d1*dim+d2];
-			//}
 		}
 	}
 	InitGMMTools();

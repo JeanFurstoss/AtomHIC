@@ -71,11 +71,11 @@ public:
 	unsigned int min_p(const unsigned int* arr, unsigned int size);
 	unsigned int max_p(const unsigned int* arr, unsigned int size);
 	// those functions return the indice of the max/min of the vector
-	unsigned int max(std::vector<unsigned int> arr);
-	unsigned int max(std::vector<double> arr);
-	unsigned int max(std::vector<long double> arr);
-	unsigned int min(std::vector<double> arr);
-	unsigned int min_abs(std::vector<double> arr);
+	unsigned int max(const std::vector<unsigned int> &arr);
+	unsigned int max(const std::vector<double> &arr);
+	unsigned int max(const std::vector<long double> &arr);
+	unsigned int min(const std::vector<double> &arr);
+	unsigned int min_abs(const std::vector<double> &arr);
 	unsigned int max_ind(const unsigned int arr[], unsigned int size);
 	unsigned int min_p_ind(const double* arr, unsigned int &size);
 	unsigned int max_p_ind(const double* arr, unsigned int &size);

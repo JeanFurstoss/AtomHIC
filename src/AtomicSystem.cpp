@@ -2280,12 +2280,12 @@ void AtomicSystem::setAux(const unsigned int* aux, const string& AuxName){
 	for(unsigned int i=0;i<this->nbAtom;i++) Aux[Aux.size()-1][i] = (double) aux[i];
 }
 
-void AtomicSystem::printSystem(const string& filename){
+void AtomicSystem::printSystem(const string& filename, bool append){
 	string ext=filename.substr(filename.find_last_of(".") + 1);
 	if( ext == "lmp" ){
 		this->print_lmp(filename);
 	}else if( ext == "cfg" || ext == "xsf" ){
-		this->print_cfg(filename);
+		this->print_cfg(filename,append);
 	}else{
 		cerr << "The extension \"" << ext << "\" of the output file is unknown (possible extension : lmp, cfg(or xsf)), aborting the print" << endl;
 	}
@@ -3146,8 +3146,10 @@ void AtomicSystem::print_lmp(const string& filename){
 	cout << "File " << filename << " successfully writted ! (" << SystemCharacteristics() << ")" << endl;
 }
 
-void AtomicSystem::print_cfg(const string& filename){
-	ofstream writefile(filename);
+void AtomicSystem::print_cfg(const string& filename, bool append){
+	ofstream writefile;
+	if( append ) writefile.open(filename, ios_base::app);
+	else writefile.open(filename);
 	writefile << "ITEM: TIMESTEP\n" << (int) this->timestep << "\nITEM: NUMBER OF ATOMS\n" << this->nbAtom << "\nITEM: ";
 	if( IsTilted ){
 		// compute the cell vectors
@@ -3180,16 +3182,29 @@ void AtomicSystem::print_cfg(const string& filename){
 		}
 	}
 	writefile.close();
-	cout << "File " << filename << " successfully writted ! (" << SystemCharacteristics(true) << ")" << endl;
+	if( append ) cout << "timestep " << timestep;
+	else cout << "File " << filename;
+        cout << " successfully writted ! (" << SystemCharacteristics(true) << ")" << endl;
 }
 
 void AtomicSystem::printSystem_aux(const string& filename, const string& AuxName, bool append){
 	vector<string> AuxNames_v;
 	string buffer;
+	if( AuxName == "" && AuxProp2Print == "" ){
+		printSystem(filename,append);
+		return;
+	}
 	string AuxName_a = AuxProp2Print+AuxName;
 	istringstream names(AuxName_a);
 	while( getline(names, buffer, ' ') ){
-		AuxNames_v.push_back(buffer);
+		bool already = false;
+		for(unsigned int i=0;i<AuxNames_v.size();i++){
+			if( AuxNames_v[i] == buffer ){
+				already = true;
+				break;
+			}
+		}
+		if( !already ) AuxNames_v.push_back(buffer);
 	}
 	vector<unsigned int> AuxId;
 	for(unsigned int j=0;j<AuxNames_v.size();j++){

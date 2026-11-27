@@ -189,30 +189,30 @@ unsigned int MathTools::max_p(const unsigned int* arr, unsigned int size){
 	return max;
 }
 
-unsigned int MathTools::max(vector<double> arr){
+unsigned int MathTools::max(const vector<double> &arr){
 	unsigned int imax = 0;
 	for(unsigned int i=1;i<arr.size();i++) if( arr[i] > arr[imax] ) imax = i;
 	return imax;
 }
 
-unsigned int MathTools::max(vector<unsigned int> arr){
+unsigned int MathTools::max(const vector<unsigned int> &arr){
 	unsigned int imax = 0;
 	for(unsigned int i=1;i<arr.size();i++) if( arr[i] > arr[imax] ) imax = i;
 	return imax;
 }
-unsigned int MathTools::max(vector<long double> arr){
+unsigned int MathTools::max(const vector<long double> &arr){
 	unsigned int imax = 0;
 	for(unsigned int i=1;i<arr.size();i++) if( arr[i] > arr[imax] ) imax = i;
 	return imax;
 }
 
-unsigned int MathTools::min(vector<double> arr){
+unsigned int MathTools::min(const vector<double> &arr){
 	unsigned int imin = 0;
 	for(unsigned int i=1;i<arr.size();i++) if( arr[i] < arr[imin] ) imin = i;
 	return imin;
 }
 
-unsigned int MathTools::min_abs(vector<double> arr){
+unsigned int MathTools::min_abs(const vector<double> &arr){
 	unsigned int imin = 0;
 	for(unsigned int i=1;i<arr.size();i++) if( fabs(arr[i]) < fabs(arr[imin]) ) imin = i;
 	return imin;

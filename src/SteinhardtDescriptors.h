@@ -1,13 +1,13 @@
 //**********************************************************************************
-//*   SteinhardtDescriptors.h                                                                     *
+//*   SteinhardtDescriptors.h                                                             *
 //**********************************************************************************
-//* This file contains the declaration of the SteinhardtDescriptors class (herited *
-//* from Descriptors) and allowing to compute Steinhardt parameters                *
-//* This class mainly contains the methods for computing the different versions of *
-//* the Steinhardt parameters (can be set from FixedParameters):							   *
-//*	- the original ones (Steinhardt et al., 1983, Phys. Rev. B)		   *
-//*	- the averaged ones (Lechner and Dellago, 2008, J. Chem. Phys.) with       *
-//* different type of averaging							   *
+//* This file contains the declaration of the SteinhardtDescriptors class (herited from   *
+//* Descriptors) and allowing to compute atomic cluster expansion descriptors      *
+//* This implementation uses the PACE (performant implementation of atomic cluster *
+//* expansion) as implemented in LAMMPS and based on the work of Lysogorskiy et al.*
+//* 2021									   *
+//* The implementation is mainly based on the compute_atom method of the 	   *
+//* ACEBEvaluator (l.102 ace/ace_b_evaluator.cpp) in ML-PACE			   *
 //**********************************************************************************
 //* (C) Jan 2025 - Jean Furstoss                                                   *
 //*     Université de Poitiers, Institut PPRIME                                    *
@@ -41,49 +41,44 @@
 #include "MathTools.h"
 #include <string>
 #include "Descriptors.h"
+#include "ML-PACE/ace/ace_b_basis.h"
 
 class ATOMHIC_EXPORT SteinhardtDescriptors : public Descriptors {
 private:
-	// variables for calculation
-	unsigned int nbNMax; // maximum number of neighbours of the AtomicSystem (used to access to the different arrays)
-	unsigned int *Malpha;// array containing the index of neighbours of the same species (or same site in case of multisite crystal) with the first line corresponding to the number of neighbours, i.e. Malpha[i*(nbNMax+1)] = nb of neighbour of atom i, Malpha[i*(nbNMax+1)+j+1] = id of the jth neighbour of atom i
-	double *Calpha; // normalization factor, only used for OneL mode (BondOriParam) 
-	std::complex<double> *Qlm; // complex array containing the spherical harmonic for the different modes Qlm[i*(l_sph*2+1)*(l_sph+1)+l*(l_sph*2+1)+m] gives the spherical harmonic for atom i and degree l and m (a bit different for OneL mode see function)
-	unsigned int lsph2; // (l_sph+1)*(l_sph*2+1.);
-	unsigned int lsph1; // l_sph*2+1;
-
-	// Variables for calculation and printing
-	double zeronum = 1e-8;
-	const int bar_length = 30;
-	double prog;
-	unsigned int count_t;
-	
+	// Properties of ACE descriptors
+	ACEBBasisSet *MyACEBBase = nullptr;
+	Array2DLM<ACEComplex> *Qlm = nullptr; 
+	unsigned int *NeighMono = nullptr; // number of neighour of atom i of the same type
 	// Properties of Steinhardt descriptors (FixedParameters)
 	double rc = 5.; // cutoff radius for neighbor research
 	int l_sph = 10; // harmonic degree
 	std::string SteinhardtStyle = "Mono"; // multi, mono
 	std::string AverageStyle = "Multi"; // multi mono
 	std::string mode = "Full"; // OneL Full
+
 public:
 	// constructors
 	SteinhardtDescriptors(AtomicSystem *_MySystem);
 	SteinhardtDescriptors(AtomicSystem *_MySystem, std::vector<std::string> _Properties);
 	// methods
-	void readProperties(std::vector<std::string> _Properties);
+	void InitACEBBasisSet();
 	void ComputeDescriptors();
-	void setProperties();
-	void readFixedParams();
-	void InitializeArrays();
 	void ComputeBondOriParam();
-	void ComputeSteinhardtParameters_Mono();
-	void ComputeSteinhardtParameters_Multi();
-	void AverageSteinhardtParameters_Mono();
-	void AverageSteinhardtParameters_Multi();
+	void ComputeSteinhardtParameters(string mode);
+	void ComputeQlm(string mode, string ave_style);
+	void AverageSteinhardtMono();
+	void AverageSteinhardtMulti();
+
 	void printDescriptorsPropToDatabase(std::ofstream &writefile);
+	void setProperties();
+	void readProperties(std::vector<std::string> _Properties);
+	void readFixedParams();
+
 	// getters
 	int get_l_sph(){ return l_sph; }
 	double get_rc(){ return rc; }
 	std::string getMode(){ return mode; }
+	
 	// destructor
 	~SteinhardtDescriptors();
 	

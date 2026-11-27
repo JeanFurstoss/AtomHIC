@@ -166,11 +166,11 @@ public:
 	double get_current_rc(){ return this->current_rc_neigh; }
 	Position getWrappedPos(const unsigned int AuxId){ if( !IsWrappedPos ) computeWrap(); return this->WrappedPos[AuxId]; }
 	unsigned int* getNeighbours(){ return this->Neighbours; }
-	unsigned int getNeighbours(const unsigned long int Id){ return this->Neighbours[Id]; } // Warning Id should really be a long variable !!!
+	unsigned int getNeighbours(const unsigned long int &Id){ return this->Neighbours[Id]; } // Warning Id should really be a long variable !!!
 	int* getCLNeighbours(){ return this->CLNeighbours; }
 	std::vector<int>* getNotSepTag(){ return this->NotSepTag; }
 	bool getIsNotSepTag(){ return this->IsNotSepTag; }
-	int getCLNeighbours(const unsigned long int Id){ return this->CLNeighbours[Id]; } // Warning Id should really be a long variable !!!
+	int getCLNeighbours(const unsigned long int &Id){ return this->CLNeighbours[Id]; } // Warning Id should really be a long variable !!!
 	unsigned int getNbMaxN(){ return this->nbMaxN; }
 	bool getIsNeighbours(){ return this->IsNeighbours; }
 	bool getIsCrystalDefined(){ return this->IsCrystalDefined; }
@@ -221,10 +221,10 @@ public:
 	bool read_lmp_file(const std::string& filename);
 	bool read_cfg_file(const std::string& filename, const int &_timestep=-1);
 	bool read_other_cfg(const std::string& filename);
-	void printSystem(const std::string& filename); // print a file containing atom type, charge, masse and position
+	void printSystem(const std::string& filename, bool append=false); // print a file containing atom type, charge, masse and position
 	void print_lmp(const std::string& filename);
-	void print_cfg(const std::string& filename);
-	void printSystem_aux(const std::string& filename, const std::string& AuxId, bool append=false);
+	void print_cfg(const std::string& filename, bool append=false);
+	void printSystem_aux(const std::string& filename, const std::string& AuxId = "", bool append=false);
 	std::string SystemCharacteristics(bool cfg=false);
 	unsigned int searchNeighbours(const double& rc); // return nbNMax which is crucial for findings neighbours from the list
 	unsigned int searchNeighbours_restricted(const double& rc, const std::vector<unsigned int> & IndexToSearch, const std::vector<unsigned int> & IndexForSearch); // return nbNMax which is crucial for findings neighbours from the list

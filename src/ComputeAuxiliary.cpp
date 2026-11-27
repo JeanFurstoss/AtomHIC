@@ -74,7 +74,7 @@ double* ComputeAuxiliary::BondOrientationalParameter(){
 		IsSteinhardtDescriptor = true;
 	}else{
 		StDes->readProperties(DesProp);
-		StDes->InitializeArrays();
+		StDes->InitACEBBasisSet();
 		StDes->ComputeDescriptors();
 	}
 	for(unsigned int i=0;i<_MySystem->getNbAtom();i++)

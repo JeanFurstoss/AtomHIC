@@ -2329,22 +2329,36 @@ void Bicrystal::searchGBPos(){
 
 void Bicrystal::ComputeExcessProp(string PropName){
 	// Compute mass density along GB normal direction
-	double sigma = 2.;
-        double slab_width = 20.; // TODO make something with this width which also used in the function above	
-	unsigned int nbPts = 500;
+	double sigma = 1.;
+        double slab_width = 40.; // TODO make something with this width which also used in the function above	
+	unsigned int nbPts = 10000;
 	int index;
 	index = this->Compute1dDensity(PropName, this->NormalDir, sigma, nbPts);
 	if( index < 0 ) exit(EXIT_FAILURE);
 	double step_dens = this->density_prof[index][3]-this->density_prof[index][1];
+	double tot_e = 0.;
+	ofstream writefile2("TESTDENSTOT.dat");
+	double temp;
+	for(unsigned int i=1;i<this->density_nbPts[index];i++){
+		tot_e += density_prof[index][i*2];
+		temp = tot_e*step_dens;
+		writefile2 << density_prof[index][(i-1)*2+1] << " " << temp << endl;
+	}
+	writefile2.close();
+	tot_e *= step_dens;
+	cout << "step_dens = " << step_dens << ", TOTE = " << tot_e << endl;
 	double pos;
 	double curGBPos, curGBwidth;
 	ExcessPropName.push_back(PropName);
+		double mean_PC_dens = 0.;
+		vector<double> dens_GB;
 	for(unsigned int ng=0;ng<nbGB;ng++){
 		ExcessProp.push_back(0.);
 		double PC_dens = 0.;
 		unsigned int count = 0;
+		double min_PC_dens(std::numeric_limits<double>::max());
+		double max_PC_dens(-std::numeric_limits<double>::max());
 		// compute density of perfect crystal assuming that there is perfect crystal between GBPos-GBwidth-slab_width and GBPos-GBwidth and same above GBPos
-		vector<double> dens_GB;
 		vector<double> bonds;
 		if( ng == 0 ){
 			curGBPos = GBPos1;
@@ -2353,6 +2367,7 @@ void Bicrystal::ComputeExcessProp(string PropName){
 			curGBPos = GBPos2;
 			curGBwidth = GBwidth2*2.;
 		}
+		//cout << "Length = " << 
 		if( curGBPos-curGBwidth-slab_width < 0. ) bonds.push_back(-(curGBPos-curGBwidth-slab_width+Ldir));
 		else bonds.push_back(curGBPos-curGBwidth-slab_width);
 		if( curGBPos-curGBwidth < 0. ) bonds.push_back(-(curGBPos-curGBwidth+Ldir));
@@ -2368,6 +2383,7 @@ void Bicrystal::ComputeExcessProp(string PropName){
 				if( pos > bonds[0] && pos < bonds[1] ){
 					PC_dens += this->density_prof[index][i*2];
 					count += 1;
+					mean_PC_dens += PC_dens/count;
 				}else if( pos >= bonds[1] && pos <= curGBPos ){
 					dens_GB.push_back(density_prof[index][i*2]);
 					dens_GB.push_back(pos);
@@ -2376,6 +2392,7 @@ void Bicrystal::ComputeExcessProp(string PropName){
 				if( pos > -bonds[0] || pos < bonds[1] ){
 					PC_dens += this->density_prof[index][i*2];
 					count += 1;
+					mean_PC_dens += PC_dens/count;
 				}else if( pos <= curGBPos && pos >= bonds[1] ){
 					dens_GB.push_back(density_prof[index][i*2]);
 					dens_GB.push_back(pos);
@@ -2384,6 +2401,7 @@ void Bicrystal::ComputeExcessProp(string PropName){
 				if( pos > -bonds[0] && pos < -bonds[1] ){
 					PC_dens += this->density_prof[index][i*2];
 					count += 1;
+					mean_PC_dens += PC_dens/count;
 				}else if( pos <= curGBPos || pos >= -bonds[1] ){
 					dens_GB.push_back(density_prof[index][i*2]);
 					dens_GB.push_back(pos);
@@ -2394,6 +2412,7 @@ void Bicrystal::ComputeExcessProp(string PropName){
 				if( pos > -bonds[2] && pos < -bonds[3] ){
 					PC_dens += this->density_prof[index][i*2];
 					count += 1;
+					mean_PC_dens += PC_dens/count;
 				}else if( pos > curGBPos || pos < -bonds[2] ){
 					dens_GB.push_back(density_prof[index][i*2]);
 					dens_GB.push_back(pos);
@@ -2402,6 +2421,7 @@ void Bicrystal::ComputeExcessProp(string PropName){
 				if( pos > bonds[2] && pos < bonds[3] ){
 					PC_dens += this->density_prof[index][i*2];
 					count += 1;
+					mean_PC_dens += PC_dens/count;
 				}else if( pos > curGBPos && pos < bonds[2] ){
 					dens_GB.push_back(density_prof[index][i*2]);
 					dens_GB.push_back(pos);
@@ -2410,6 +2430,7 @@ void Bicrystal::ComputeExcessProp(string PropName){
 				if( pos > bonds[2] || pos < -bonds[3] ){
 					PC_dens += this->density_prof[index][i*2];
 					count += 1;
+					mean_PC_dens += PC_dens/count;
 				}else if(  pos < bonds[2] && pos > curGBPos ){
 					dens_GB.push_back(density_prof[index][i*2]);
 					dens_GB.push_back(pos);
@@ -2417,13 +2438,27 @@ void Bicrystal::ComputeExcessProp(string PropName){
 			}
 		}
 		PC_dens /= count;
-		cout << "PC dens = " << PC_dens << endl;
+		mean_PC_dens /= count;
+		cout << "PC dens = " << PC_dens << ", mean = " << mean_PC_dens << endl;
 		// compute excess volume by integrating density in the GB region
-		//for(unsigned int i=0;i<(dens_GB.size()/2)-2;i++) ExcessProp[ExcessProp.size()-1] += ((2.*PC_dens/(dens_GB[i*2]+dens_GB[(i+1)*2]))-1.)*fabs((dens_GB[(i+1)*2+1]-dens_GB[i*2+1]));
-		//for(unsigned int i=0;i<(dens_GB.size()/2);i++) ExcessProp[ExcessProp.size()-1] += ((PC_dens/dens_GB[i*2])-1.)*step_dens;
-		for(unsigned int i=0;i<(dens_GB.size()/2);i++) ExcessProp[ExcessProp.size()-1] += ((dens_GB[i*2]-PC_dens));
-		ExcessProp[ExcessProp.size()-1] /= H1[0]*H2[1];
+		for(unsigned int i=0;i<(dens_GB.size()/2);i++) ExcessProp[ExcessProp.size()-1] += (dens_GB[i*2]);
+		ExcessProp[ExcessProp.size()-1] *= step_dens;
+		cout << "Tot energy GB = " << ExcessProp[ExcessProp.size()-1] << endl;
+		ExcessProp[ExcessProp.size()-1] -= PC_dens*step_dens*(((double) dens_GB.size()/2.));
+		double bulk = PC_dens*step_dens*(((double) dens_GB.size()/2.));
+		cout << "Tot energy bulk = " << bulk << ", diff = " << ExcessProp[ExcessProp.size()-1] << endl;
+		ExcessProp[ExcessProp.size()-1] /= (H1[0]*H2[1]);
+		//cout << "TESTVAL = " << step_dens*((double) dens_GB.size()/2.) << " " << step_dens << endl;
 	}
+	ofstream writefile("TESTDENSGB.dat");
+	for(unsigned int i=0;i<(dens_GB.size()/2);i++){
+		double sum = 0.;
+		for(unsigned int j=0;j<=i;j++) sum += dens_GB[j*2];
+		sum *= step_dens;
+		writefile << dens_GB[i*2+1] << " " << dens_GB[i*2] << " " << mean_PC_dens << " " << sum << " " << mean_PC_dens*step_dens*i << endl; 
+	}
+	writefile.close();
+
 }
 
 void Bicrystal::ComputeExcessVolume(){

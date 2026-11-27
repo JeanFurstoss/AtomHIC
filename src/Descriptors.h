@@ -69,7 +69,7 @@ protected:
 	unsigned int nbDatMax; // maximum number of data in all filter
 	unsigned int nbDatTot;
 	unsigned int *FilterIndex = nullptr; // FilterIndex[f*nbDatMax+j] = i index in _Descriptor array of jth descriptor having filter f
-	double *_Descriptors; // [i*dim+d] component d of descriptor i
+	double *_Descriptors = nullptr; // [i*dim+d] component d of descriptor i
 	// TEST subarrays
 	std::vector<MatrixXd*> DescriptorsSubarray; // [s](i,d) component d of descriptor i in descriptor subarray s
 	std::vector<unsigned int> SubarraySize; // [s] number of descriptors in subarray s

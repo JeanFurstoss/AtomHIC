@@ -48,6 +48,7 @@ void ExecMsg(){
 	cerr << "-shift InputFilename sx sy sz => shift the system of sx, sy and sz Angstrom in x, y and z directions" << endl;
 	cerr << "-merge dir N Filename_1 Filename_2 .. Filename_N => merge N atomic systems in a given dir direction (which can be either x, y or z), Filename_i are the filename of the atomic systems to merge" << endl;
 	cerr << "This executable also allows to convert files from .lmp (or .cfg) in .cfg (or .lmp) for this option, provide only the name of the inputfile and the name of the outpufile" << endl;
+	cerr << "The later option also allows for keeping only some auxiliary properties by setting the AUX_PROPERTIES_TO_PRINT in a FixedParameters.ath file" << endl;
 	exit(EXIT_FAILURE);
 }
 
@@ -82,8 +83,7 @@ int main(int argc, char *argv[])
 		iss_ny >> ny;
 		iss_nz >> nz;
 		AtSys.duplicate(nx,ny,nz);
-		if( AtSys.getAuxProp2Print() == "" ) AtSys.printSystem(argv[6]);
-		else AtSys.printSystem_aux(argv[6],AtSys.getAuxProp2Print());
+		AtSys.printSystem_aux(argv[6]);
 	}else if( argc == 7 && firstarg == "-shift" ){
 		if( MyTraj.SearchIsTrajectory(argv[2]) ){
 			cerr << "The use of trajectory files (.lammpstrj) has not been implemented in this executable" << endl;
@@ -98,7 +98,7 @@ int main(int argc, char *argv[])
 		iss_sy >> sy;
 		iss_sz >> sz;
 		AtSys.ApplyShift(sx,sy,sz);
-		AtSys.printSystem(argv[6]);
+		AtSys.printSystem_aux(argv[6]);
 	}else if( firstarg == "-merge" ){
 		for(unsigned int n=0;n<nmerge;n++){
 			if( MyTraj.SearchIsTrajectory(argv[n+4]) ){
@@ -113,12 +113,12 @@ int main(int argc, char *argv[])
 		newAtSys.printSystem(argv[nmerge+4]);
 		delete[] AtSys;
 	}else if( argc == 3 ){
-		if( MyTraj.SearchIsTrajectory(argv[2]) ){
+		if( MyTraj.SearchIsTrajectory(argv[1]) ){
 			cerr << "The use of trajectory files (.lammpstrj) has not been implemented in this executable" << endl;
 			exit(EXIT_FAILURE);
 		}
 		AtomicSystem AtSys(argv[1]);
-		AtSys.printSystem(argv[2]);
+		AtSys.printSystem_aux(argv[2]);
 	}else ExecMsg();
 
 

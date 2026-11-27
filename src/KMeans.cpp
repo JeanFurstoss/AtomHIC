@@ -440,11 +440,13 @@ void KMeans::ChangeFilterIndex(){
 		}
 	}
 	for(unsigned int f=0;f<nbFilter;f++){
+		ClusterLabel[f].clear();
+		centroids[f].clear();
 		nbClust[f] = nbClust_tmp[FilterIndexToModify[f]];
 		FilterValue[f] = FilterValue_tmp[FilterIndexToModify[f]];
 		for(unsigned int k=0;k<nbClust[f];k++){
-			ClusterLabel[f][k] = ClusterLabel_tmp[FilterIndexToModify[f]][k];
-			for(unsigned int d1=0;d1<dim;d1++) centroids[f][k][d1] = centroids_tmp[FilterIndexToModify[f]][k][d1];
+			ClusterLabel[f].push_back(ClusterLabel_tmp[FilterIndexToModify[f]][k]);
+			centroids[f].push_back(centroids_tmp[FilterIndexToModify[f]][k]);
 		}
 	}
 }
