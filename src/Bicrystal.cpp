@@ -1884,7 +1884,7 @@ Bicrystal::Bicrystal(const string& filename, const string NormalDir, const strin
 	setCrystal(CrystalName);
 	this->NormalDir = NormalDir;
 	this->IsMassDensity = false;
-	this->CA = new ComputeAuxiliary(this);
+	CA = new ComputeAuxiliary(this);
 	searchGBPos();
 	ComputeExcessVolume();
 }
@@ -1893,15 +1893,13 @@ Bicrystal::Bicrystal(const string& filename, const string CrystalName):AtomicSys
 	InitCSL_DSC();
 	read_params();
 	setCrystal(CrystalName);
-	this->CA = new ComputeAuxiliary(this);
-	this->IsCA = true;
+	CA = new ComputeAuxiliary(this);
 }
 
 Bicrystal::Bicrystal(const string& filename):AtomicSystem(filename){
 	InitCSL_DSC();
 	read_params();
-	this->CA = new ComputeAuxiliary(this);
-	this->IsCA = true;
+	CA = new ComputeAuxiliary(this);
 }
 
 void Bicrystal::InitCSL_DSC(){
@@ -1938,12 +1936,11 @@ void Bicrystal::setOrientedCrystals(const string& crystalName, bool rationalize,
 	this->_MyCrystal2 = new Crystal(crystalName);
 	this->_MyCrystal2->ReadProperties(Properties);
 	this->_MyCrystal2->RotateCrystal(this->RotCartToGrain2);
-	cout << "SECOND " << endl;
-	MT->printMat(RotCartToGrain2);
 	this->_MyCrystal2->ShiftMotif(upgrain_shift_x,upgrain_shift_y,upgrain_shift_z);
 	
-	BT->ComputeCSL_DSC(_MyCrystal,_MyCrystal2,CSL_Basis,DSC_Basis,0);
-	BT->generateCSL();
+	if( ComputeCSL_DSC ) BT->ComputeCSL_DSC(_MyCrystal,_MyCrystal2,CSL_Basis,DSC_Basis,0);
+	if( GenerateCSL_DSC ) BT->generateCSL();
+
 	this->_MyCrystal->ConstructOrthogonalCell();
 	this->_MyCrystal->getOrientedSystem()->getMinBoxSizes()[2] = this->MinBoxSizes[2]/2.;
 	this->_MyCrystal->getOrientedSystem()->SetSystemSizeAccordingToFixedParam(false,false,true);	
@@ -2603,7 +2600,7 @@ void Bicrystal::read_params(){
 	//string filename=fp+backslash+FixedParam_Filename;
 	//ifstream file(filename, ios::in);
 	ifstream file(FixedParam_Filename, ios::in);
-	size_t pos_MaxMisfit, pos_GBSpace, pos_MaxDup, pos_FullGrains, pos_maxvarfl, pos_maxdupf, pos_shift_grain, pos_shift_upgrain;
+	size_t pos_MaxMisfit, pos_GBSpace, pos_MaxDup, pos_FullGrains, pos_maxvarfl, pos_maxdupf, pos_shift_grain, pos_shift_upgrain, pos_ComputeBic, pos_GenerateBic;
 	string buffer_s, line;
 	if(file){
 		while(file){
@@ -2651,6 +2648,22 @@ void Bicrystal::read_params(){
 				if( buf == 0 ) FullGrains = false;
 				else FullGrains = true;
 			}
+			pos_ComputeBic=line.find("COMPUTE_CSL_DSC ");
+			if(pos_ComputeBic!=string::npos){
+				istringstream text(line);
+				unsigned int buf;
+				text >> buffer_s >> buf;
+				if( buf == 0 ) ComputeCSL_DSC = false;
+				else ComputeCSL_DSC = true;
+			}
+			pos_GenerateBic=line.find("OUTPUT_CSL_DSC ");
+			if(pos_GenerateBic!=string::npos){
+				istringstream text(line);
+				unsigned int buf;
+				text >> buffer_s >> buf;
+				if( buf == 0 ) GenerateCSL_DSC = false;
+				else GenerateCSL_DSC = true;
+			}
 		}
 		file.close();
 	}//else{
@@ -2661,7 +2674,7 @@ void Bicrystal::read_params(){
 
 void Bicrystal::ReadProperties(vector<string> Properties){
 	AtomicSystem::ReadProperties(Properties);
-	size_t pos_MaxMisfit, pos_GBSpace, pos_MaxDup, pos_FullGrains, pos_maxvarfl, pos_maxdupf, pos_shift_grain, pos_shift_upgrain;
+	size_t pos_MaxMisfit, pos_GBSpace, pos_MaxDup, pos_FullGrains, pos_maxvarfl, pos_maxdupf, pos_shift_grain, pos_shift_upgrain, pos_ComputeBic, pos_GenerateBic;
 	string buffer_s, line;
 	for(unsigned int i=0;i<Properties.size();i++){
 		pos_maxvarfl=Properties[i].find("MAX_VAR_FACET_LENGTH ");
@@ -2706,6 +2719,22 @@ void Bicrystal::ReadProperties(vector<string> Properties){
 			text >> buffer_s >> buf;
 			if( buf == 0 ) FullGrains = false;
 			else FullGrains = true;
+		}
+		pos_ComputeBic=Properties[i].find("COMPUTE_CSL_DSC ");
+		if(pos_ComputeBic!=string::npos){
+			istringstream text(Properties[i]);
+			unsigned int buf;
+			text >> buffer_s >> buf;
+			if( buf == 0 ) ComputeCSL_DSC = false;
+			else ComputeCSL_DSC = true;
+		}
+		pos_GenerateBic=Properties[i].find("OUTPUT_CSL_DSC ");
+		if(pos_GenerateBic!=string::npos){
+			istringstream text(Properties[i]);
+			unsigned int buf;
+			text >> buffer_s >> buf;
+			if( buf == 0 ) GenerateCSL_DSC = false;
+			else GenerateCSL_DSC = true;
 		}
 	}
 }
@@ -2817,7 +2846,7 @@ void Bicrystal::ReadProperties(vector<string> Properties){
 Bicrystal::~Bicrystal(){
 	if( BT ) delete BT;
 	if( this->IsCrystal2 ) delete _MyCrystal2;
-	if( this->IsCA ) delete CA;
+	if( CA ) delete CA;
 	if( this->AreGrainsDefined ){
 		delete Grain1;
 		delete Grain2;

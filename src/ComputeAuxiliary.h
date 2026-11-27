@@ -49,8 +49,7 @@ protected:
 	MathTools *MT;
 	SteinhardtDescriptors *StDes;
 	bool IsSteinhardtDescriptor = false;
-	unsigned int *Atom_SiteIndex; // determined using comparison of Steinhardt param for l=l_sph (using the database)
-	bool IsAtomSiteIndex = false;
+	unsigned int *Atom_SiteIndex = nullptr; // determined using comparison of Steinhardt param for l=l_sph (using the database)
 	double *StrainTensor;
 	double *Strain_invII;
 

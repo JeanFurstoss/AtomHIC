@@ -23,6 +23,8 @@ TOL_DIST_RAT_ANGLE 5e-2 // distance (in A) bellow which two lattice points are c
 FULL_GRAINS 1 // if 1 the two grains used for constructing bicrystals are fully considered (with duplication), if 0 their sizes correspond to the unit cell of the corresponding plane. FULL_GRAINS 0 allows to save memory during computation if the GB is really large (default 1)
 MAX_VAR_FACET_LENGTH 0.3 // Maximum variation between the provided facet length and the real facet length when creating faceted GB (default 0.3)
 MAX_DUP_FACET 10 // Maximum duplication of faceted GB system for finding the real facet length (by increasing this parameter the system could be much larger but the facet length will be closer to the provided one) (default 10)
+COMPUTE_CSL_DSC 0 // Compute (1) or not (0) the coincidence site lattice and displacement shift complete lattice when creating GBs (default 0)
+OUTPUT_CSL_DSC 0 // Generate (1) or not (0) a dump file containing the coincidence site lattice and displacement shift complete lattice when creating GBs (default 0)
 
 // Parameters for descriptors and machine learning
 DESCRIPTORS_FILTERING_TYPE element // could be none, type element or one of the auxiliary properties of the atomic system read, this parameter is only used for training of ML models (default element)

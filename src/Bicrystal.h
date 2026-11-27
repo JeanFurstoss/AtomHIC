@@ -66,8 +66,7 @@ protected:
 	int h_p, k_p, l_p; // miller indices of GB plane
         double theta; // misorientation angle
 	double SystemLength;
-	ComputeAuxiliary *CA;
-	bool IsCA = false;
+	ComputeAuxiliary *CA = nullptr;
 	double prefac_test;
 	bool IsMassDensity;
 	Crystal *_MyCrystal2;
@@ -112,6 +111,8 @@ protected:
         double MaxMisfit = 0.02;
 	unsigned int MaxDup = 100;
 	double GBspace = 2.;
+	bool ComputeCSL_DSC = false;
+	bool GenerateCSL_DSC = false;
 public:
 	// constructors
 	Bicrystal(){};

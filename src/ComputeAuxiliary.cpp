@@ -98,10 +98,8 @@ void ComputeAuxiliary::ComputeAtomSiteIndex(){
 		StDes = new SteinhardtDescriptors(_MySystem,_MySystem->getCrystal()->getBondOriParamProperties());
 		IsSteinhardtDescriptor = true;
 	}
-	if( !IsAtomSiteIndex ){
-		Atom_SiteIndex = new unsigned int[_MySystem->getNbAtom()];
-		IsAtomSiteIndex = true;
-	}
+	if( Atom_SiteIndex ) delete[] Atom_SiteIndex;
+	Atom_SiteIndex = new unsigned int[_MySystem->getNbAtom()];
 	unsigned int NbMaxSite = MT->max_p(_MySystem->getCrystal()->getNbAtomSite(),_MySystem->getCrystal()->getNbAtomType());
 	double *diff2ref = new double[NbMaxSite];
 // TODO here warning with type and element (no need if we do this in AtomicSystem::setCrystal()
@@ -119,7 +117,7 @@ double* ComputeAuxiliary::Compute_StrainTensor(){
 		cerr << "The crystal need to be defined for the strain tensor calculation" << endl;
 		exit(EXIT_FAILURE);
 	}
-	if( !IsAtomSiteIndex ){
+	if( !Atom_SiteIndex ){
 		cerr << "The bond orientationnal parameter need to have been computed before computing strain tensor" << endl;
 		exit(EXIT_FAILURE);
 	}
@@ -812,6 +810,6 @@ ComputeAuxiliary::~ComputeAuxiliary(){
 		//StDes->~SteinhardtDescriptor();
 		delete StDes;
 	}
-	if( IsAtomSiteIndex ) delete[] Atom_SiteIndex;
+	if( Atom_SiteIndex ) delete[] Atom_SiteIndex;
 }
 

@@ -170,6 +170,7 @@ int main(int argc, char *argv[])
 	
 	// set minimum aside to very small value to be sure that we only have the UC of the GB
 	if( SampMode == "InPlane" ) Properties.push_back("MIN_BOX_SIZES 2. 2. 0.");
+	if( SampMode == "CSL" || SampMode == "DSC" ) Properties.push_back("COMPUTE_CSL_DSC 1");
 
 	Bicrystal MyGB(crystalName,h_a,k_a,l_a,theta,h_p,k_p,l_p,rat_b,Properties);
 	//

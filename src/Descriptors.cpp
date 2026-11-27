@@ -142,7 +142,9 @@ void Descriptors::ConstructFilterIndexArray(){
 		nbDat.push_back(MySystem->getNbAtom());
 		nbDatMax = nbDat[0];
 		nbDatTot = nbDat[0];
+		if( FilterIndex ) delete[] FilterIndex;
 		FilterIndex = new unsigned int[nbDat[0]];
+		if( DescriptorFilter ) delete[] DescriptorFilter;
 		DescriptorFilter = new unsigned int[nbDat[0]];
 		for(unsigned int i=0;i<nbDat[0];i++){
 			FilterIndex[i] = i;
@@ -190,7 +192,9 @@ void Descriptors::ConstructFilterIndexArray(){
 		}
 		for(unsigned int i=0;i<nbDatTot;i++) nbDat[MySystem->getAtom(i).type_uint-1]++; 
 		nbDatMax = MT->max_vec(nbDat);
+		if( FilterIndex ) delete[] FilterIndex;
 		FilterIndex = new unsigned int[nbDatMax*nbFilter];
+		if( DescriptorFilter ) delete[] DescriptorFilter;
 		DescriptorFilter = new unsigned int[nbDatTot];
 		for(unsigned int f=0;f<nbFilter;f++) nbDat[f] = 0;
 		unsigned int current_f;
@@ -227,7 +231,9 @@ void Descriptors::ConstructFilterIndexArray(){
 		nbFilter = FilterValue.size();
 		if( nbFilter > nbMaxFilter ) cout << "Warning there is " << nbFilter << " different filters, which is a lot" << endl;
 		nbDatMax = MT->max_vec(nbDat);
+		if( FilterIndex ) delete[] FilterIndex;
 		FilterIndex = new unsigned int[nbDatMax*nbFilter];
+		if( DescriptorFilter ) delete[] DescriptorFilter;
 		DescriptorFilter = new unsigned int[nbDatTot];
 		for(unsigned int f=0;f<nbFilter;f++) nbDat[f] = 0;
 		unsigned int current_f;
@@ -353,6 +359,7 @@ Descriptors::Descriptors(const string &FilenameOrDir){ // This constructor read 
 		for(unsigned int i=0;i<Labels.size();i++) LabelsSize[i] = 0;
 		nbLabels = Labels.size();
 		nbFilter = 1;
+		if( FilterIndex ) delete[] FilterIndex;
 		FilterIndex = new unsigned int[nbDatMax];
 		for(unsigned int i=0;i<nbDatMax;i++) FilterIndex[i] = i;
 		FilterValue.push_back("none");
@@ -410,6 +417,7 @@ Descriptors::Descriptors(const string &FilenameOrDir){ // This constructor read 
 		nbDatMax = nbDat[0];
 		nbDatTot = nbDat[0];
 		_Descriptors = new double[dim*nbDat[0]];
+		if( FilterIndex ) delete[] FilterIndex;
 		FilterIndex = new unsigned int[nbDatMax];
 		for(unsigned int i=0;i<nbDatMax;i++) FilterIndex[i] = i;
 		FilterValue.push_back("none");
@@ -632,6 +640,7 @@ Descriptors::Descriptors(const string &FilenameOrDir, const string &DescriptorNa
 		MT = new MathTools();
 		nbDatMax = MT->max_vec(nbDat);
 		nbDatTot = count_dat;
+		if( FilterIndex ) delete[] FilterIndex;
 		FilterIndex = new unsigned int[nbFilter*nbDatMax];
 		_Descriptors = new double[dim*nbDatTot];
 		Labels_uint = new unsigned int[nbFilter*nbDatMax];

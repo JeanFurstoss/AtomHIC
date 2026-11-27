@@ -138,6 +138,7 @@ void SteinhardtDescriptors::ComputeBondOriParam(){
 	ACEComplex *current_Qlm = new ACEComplex[nbDatTot*(l_sph+1)];
 	double *Calpha = new double[nbDatTot];
 	_Descriptors = new double[nbDatTot];
+	//AreDescriptorsMine = true;
 	dim = 1;
 	#pragma omp parallel
 {

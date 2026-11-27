@@ -236,7 +236,8 @@ AtomicSystem::AtomicSystem(Crystal *_MyCrystal, double *xh, double *yh, double *
 			double xpos_n, ypos_n, zpos_n, xdiff, ydiff, zdiff, xpos_n_w, ypos_n_w, zpos_n_w;
 			double tol = 1e-2;
 			// initialize the NotSepTag array
-			this->NotSepTag = new vector<int>[this->nbAtom];
+			if( NotSepTag ) delete[] NotSepTag;
+			NotSepTag = new vector<int>[this->nbAtom];
 			this->IsNotSepTag = true;
 			unsigned int count_mol = 1;
 			unsigned int count_bonds = 0;
@@ -527,6 +528,7 @@ AtomicSystem::AtomicSystem(Atom *AtomList, unsigned int nbAtom, Crystal *_MyCrys
 	if( NST.size() != nbAtom ) cout << "Warning the provided DoNotSep list don't have the same size than the AtomList, we'll don't store this list";
 	else{
 		IsNotSepTag = true;
+		if( NotSepTag ) delete[] NotSepTag;
 		NotSepTag = new vector<int>[nbAtom];
 		for(unsigned int i=0;i<nbAtom;i++){
 			NotSepTag[i].push_back(NST[i][0]);
@@ -1430,6 +1432,7 @@ void AtomicSystem::ComputeNotSepList(){
 	       //cout << "The DoNotSepare list is already computed for this system, it will then not be computed" << endl;
 	       return;
 	}
+	if( NotSepTag ) delete[] NotSepTag;
 	this->NotSepTag = new vector<int>[this->nbAtom];
 	for(unsigned int i=0;i<nbAtom;i++) NotSepTag[i].push_back(0);
 	this->IsNotSepTag = true;
@@ -5864,7 +5867,7 @@ AtomicSystem::~AtomicSystem(){
 		delete[] density_prof[i];
 		delete[] density_name[i];
 	}
-	if( this->IsNotSepTag ) delete[] NotSepTag;
+	if( NotSepTag ) delete[] NotSepTag;
 	if( IsMolId && IsMolIdMine ) delete[] MolId;
 	if( IsBond && IsBondMine ){
 		delete[] Bonds;
