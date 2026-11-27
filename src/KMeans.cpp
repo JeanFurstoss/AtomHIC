@@ -400,8 +400,7 @@ void KMeans::Classify(string filter_value){
 	unsigned int *data2Cluster = MyKMeansTools[current_f]->getData2Cluster();
 	unsigned int nbDatTot = 0;
 	for(unsigned int f=0;f<nbFilter_descriptors;f++) nbDatTot += nbDat[f];
-	if( !IsClassified ){
-		IsClassified = true;
+	if( !Classificator ){
 		unsigned int nbclass = 2*nbDatTot;
 		Classificator = new double[nbclass];
 		for(unsigned int i=0;i<nbclass;i++) Classificator[i] = -1.;

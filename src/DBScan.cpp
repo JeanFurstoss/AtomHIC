@@ -85,8 +85,7 @@ void DBScan::TrainModel(string filter_name){
 	cout << "Performing density based clustering.." << endl;
 	unsigned int nbDatTot = 0;
         for(unsigned int f=0;f<nbFilter;f++) nbDatTot += nbDat[f];
-        if( !IsClassified ){
-                IsClassified = true;
+        if( !Classificator ){
                 Classificator = new double[2*nbDatTot]; // first column, id of cluster ([n*2]) : -1 => undefined, 0 => noisy, i => id of cluster, second column status of point ([n*2+1]) : core (1), outlier (0) point -10 not treated (filter)
 		for(unsigned int i=0;i<nbDatTot*2;i++) Classificator[i] = -10;
         }
