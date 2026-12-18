@@ -671,7 +671,7 @@ void Crystal::ConstructOrthogonalCell(bool AllowTilt){
 		}
 	}
 	if( xh_list.size() == 0 || yh_list.size() == 0 || zh_list.size() == 0 ){
-		cerr << "There is no linear combination of crystal vectors giving an orthogonal cell, consider increase the tolerances (TOL_ORTHO_BOX or TOL_ORTHO_BOX_Z) or the number of linear combinations used for the research (NB_MAX_LC) in a FixedParameters.ath file, aborting computation" << endl;
+		cerr << "There is no linear combination of crystal vectors giving an orthogonal cell, consider increase the tolerances (TOL_SHEAR_CRYSTAL) or the number of linear combinations used for the research (NB_MAX_LC) in a FixedParameters.ath file, aborting computation" << endl;
 		exit(EXIT_FAILURE);
 	}
 

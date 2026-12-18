@@ -1959,7 +1959,7 @@ void Bicrystal::setOrientedCrystals(const string& crystalName, bool rationalize,
 	vector<vector<unsigned int>> arr_fusion = {{1,1,1,1,1},{1,1,1,1,1},{1,1,1,1,1}};
 	Dis->DisplayArray(arr_element,arr_fusion);
 	cout << "If these values are too large it may cause issues during the relaxation of the GB" << endl;
-	cout << "These values can be reduced by decreasing TOL_ORTHO_BOX and TOL_ORTHO_BOX_Z in a FixedParameters.ath file" << endl;
+	cout << "These values can be reduced by decreasing TOL_SHEAR_CRYSTAL in a FixedParameters.ath file" << endl;
 	cout << endl;
 	
 	this->IsCrystal2 = true;
